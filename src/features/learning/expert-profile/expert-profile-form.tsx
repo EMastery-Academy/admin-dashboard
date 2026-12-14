@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   expertProfilesKeys,
   updateExpertProfile,
+  deleteExpertSignature,
   uploadExpertImage,
   type ExpertProfileDetail,
   type ExpertProfileUpdate,
@@ -11,6 +12,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { initialsOf } from "@/lib/status";
 import { toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Avatar, Button, Card, ErrorAlert, Field, FormActions } from "@/components/ui/kit";
 
 /*
@@ -20,7 +22,7 @@ import { Avatar, Button, Card, ErrorAlert, Field, FormActions } from "@/componen
  */
 
 type FormState = Record<
-  | "display_name" | "headline" | "status" | "featured_order" | "specialized" | "scoped_experience" | "languages"
+  | "display_name" | "headline" | "short_bio" | "status" | "featured_order" | "specialized" | "scoped_experience" | "languages"
   | "city" | "educational_level" | "years_of_experience" | "facebook_url" | "instagram_url" | "youtube_url",
   string
 > & { is_featured: boolean };
@@ -29,6 +31,7 @@ function formOf(expert: ExpertProfileDetail): FormState {
   return {
     display_name: expert.name ?? "",
     headline: expert.headline ?? "",
+    short_bio: expert.short_bio ?? "",
     status: expert.status,
     is_featured: Boolean(expert.is_featured),
     featured_order: expert.featured_order != null ? String(expert.featured_order) : "",
@@ -56,6 +59,7 @@ function changesOf(before: FormState, after: FormState): ExpertProfileUpdate {
   return body as ExpertProfileUpdate;
 }
 
+const SHORT_BIO_MAX = 280;
 const URL_FIELDS = ["facebook_url", "instagram_url", "youtube_url"] as const;
 
 export function ExpertProfileForm({ expert, onSaved }: { expert: ExpertProfileDetail; onSaved?: () => void }) {
@@ -67,7 +71,7 @@ export function ExpertProfileForm({ expert, onSaved }: { expert: ExpertProfileDe
   const changes = changesOf(initial, form);
   const dirty = Object.keys(changes).length > 0;
   const badUrl = URL_FIELDS.find((field) => form[field].trim() !== "" && !/^https:\/\//i.test(form[field].trim()));
-  const invalid = form.display_name.trim().length < 2 || Boolean(badUrl);
+  const invalid = form.display_name.trim().length < 2 || Boolean(badUrl) || form.short_bio.trim().length > SHORT_BIO_MAX;
 
   const refresh = (next: ExpertProfileDetail) => {
     queryClient.setQueryData(expertProfilesKeys.detail(expert.key), next);
@@ -87,6 +91,7 @@ export function ExpertProfileForm({ expert, onSaved }: { expert: ExpertProfileDe
   return (
     <div className="grid content-start gap-4">
       <ExpertImages expert={expert} onUploaded={refresh} />
+      <ExpertSignature expert={expert} onChanged={refresh} />
       <Card title={t("الملف الشخصي العام", "Public profile")}>
         <form
           className="ma-form"
@@ -117,6 +122,20 @@ export function ExpertProfileForm({ expert, onSaved }: { expert: ExpertProfileDe
             />
             <Field id="expert-specialized" label={t("التخصص", "Specialty")} value={form.specialized} onChange={set("specialized")} />
           </div>
+
+          <Field
+            id="expert-short-bio"
+            type="textarea"
+            rows={3}
+            label={t("نبذة قصيرة", "Short bio")}
+            value={form.short_bio}
+            onChange={set("short_bio")}
+            maxLength={SHORT_BIO_MAX}
+            hint={t(
+              `جملة أو جملتان تظهران في صفحات الدورات تحت «عن المدرب». ${form.short_bio.trim().length}/${SHORT_BIO_MAX}`,
+              `One or two sentences shown on course pages under “About the trainer”. ${form.short_bio.trim().length}/${SHORT_BIO_MAX}`,
+            )}
+          />
 
           <fieldset className="ma-form-grid ma-form-grid--2" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="ma-label">{t("الصفحة الرئيسية", "Landing page")}</legend>
@@ -235,6 +254,105 @@ function ExpertImages({ expert, onUploaded }: { expert: ExpertProfileDetail; onU
         </div>
       </div>
       <ErrorAlert error={upload.error} title={t("تعذّر رفع الصورة", "Couldn't upload the image")} />
+    </Card>
+  );
+}
+
+/**
+ * The trainer's signature (BUG-009), for certificates. Kept in private storage, so the preview is a
+ * short-lived link; shown on white, as it would be printed. A PNG with a transparent background prints best.
+ */
+function ExpertSignature({ expert, onChanged }: { expert: ExpertProfileDetail; onChanged: (next: ExpertProfileDetail) => void }) {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadExpertImage(expert.key, file, "signature"),
+    onSuccess: (result) => {
+      toast.success(t("تم حفظ التوقيع", "Signature saved"));
+      onChanged(result.instructor);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteExpertSignature(expert.key),
+    onSuccess: (next) => {
+      setConfirming(false);
+      toast.success(t("تم حذف التوقيع", "Signature removed"));
+      onChanged(next);
+    },
+    onError: () => setConfirming(false),
+  });
+  const pick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t("الحد الأقصى 5 ميجابايت", "5 MB at most"));
+      return;
+    }
+    upload.mutate(file);
+  };
+  const busy = upload.isPending || remove.isPending;
+
+  return (
+    <Card title={t("توقيع المدرب", "Trainer signature")}>
+      <div className="grid gap-3" data-testid="expert-signature">
+        <span className="ma-help">
+          {t(
+            "يُستخدم على الشهادات. يُحفظ في تخزين خاص ولا يظهر في الصفحة العامة. يُفضّل PNG بخلفية شفافة، حتى 5 ميجابايت.",
+            "Used on certificates. Kept in private storage, never on the public page. A PNG with a transparent background works best, up to 5 MB.",
+          )}
+        </span>
+        {expert.has_signature && expert.signature_url ? (
+          <img
+            src={expert.signature_url}
+            alt={t("توقيع المدرب", "Trainer signature")}
+            data-testid="expert-signature-preview"
+            style={{
+              maxWidth: 320,
+              maxHeight: 120,
+              objectFit: "contain",
+              background: "#fff",
+              padding: "var(--space-3)",
+              border: "1px solid var(--line)",
+              borderRadius: "var(--radius-soft)",
+            }}
+          />
+        ) : expert.has_signature ? (
+          <span className="ma-help">{t("التوقيع محفوظ لكن تعذّر عرض المعاينة.", "A signature is on file, but the preview couldn't load.")}</span>
+        ) : (
+          <span className="ma-help">{t("لا يوجد توقيع بعد.", "No signature yet.")}</span>
+        )}
+        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={pick} />
+        <div className="ma-cell-flex" style={{ gap: "var(--space-2)" }}>
+          <Button
+            sm
+            icon="upload"
+            disabled={busy}
+            label={
+              upload.isPending
+                ? t("جارٍ الرفع…", "Uploading…")
+                : expert.has_signature
+                  ? t("استبدال التوقيع", "Replace signature")
+                  : t("رفع التوقيع", "Upload signature")
+            }
+            onClick={() => input.current?.click()}
+          />
+          {expert.has_signature ? (
+            <Button sm kind="ghost" icon="trash" disabled={busy} label={t("حذف", "Remove")} onClick={() => setConfirming(true)} />
+          ) : null}
+        </div>
+        <ErrorAlert error={upload.error ?? remove.error} title={t("تعذّر حفظ التوقيع", "Couldn't save the signature")} />
+      </div>
+      <ConfirmModal
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("حذف توقيع المدرب؟", "Remove the trainer's signature?")}
+        message={t("يُحذف الملف من التخزين.", "The file is deleted from storage.")}
+        confirmLabel={t("حذف", "Remove")}
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
     </Card>
   );
 }

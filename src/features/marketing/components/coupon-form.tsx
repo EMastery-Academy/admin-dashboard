@@ -24,9 +24,14 @@ type FormState = {
   isActive: boolean;
   /** Valid on every subscription plan (product type scope). */
   subscriptions: boolean;
+  /** Valid on every one-off product (course, diploma, …) but not on subscriptions. */
+  oneOffProducts: boolean;
   subscriptionDuration: "once" | "repeating" | "forever";
   subscriptionMonths: string;
 };
+
+/** Product types that together mean "every product except subscriptions". */
+const ONE_OFF_TYPES = ["course", "diploma", "live_diploma", "package", "bundle", "consultation"] as const;
 
 const toMajor = (minor: number | null | undefined) => (minor == null ? "" : String(minor / 100));
 const toMinor = (major: string) => (major.trim() === "" ? null : Math.round(Number(major) * 100));
@@ -50,6 +55,7 @@ function initialState(coupon?: Coupon): FormState {
     firstPurchaseOnly: coupon?.first_purchase_only ?? false,
     isActive: coupon?.is_active ?? true,
     subscriptions: (coupon?.product_types ?? []).includes("subscription"),
+    oneOffProducts: (coupon?.product_types ?? []).some((type) => type !== "subscription"),
     subscriptionDuration: coupon?.subscription_duration ?? "once",
     subscriptionMonths: coupon?.subscription_months != null ? String(coupon.subscription_months) : "3",
   };
@@ -106,12 +112,27 @@ export function CouponForm({
     .filter((c) => c.category_id)
     .map((c) => ({ value: String(c.category_id), label: c.name ?? String(c.category_id) }));
 
-  const valueInvalid = form.value === "" || Number(form.value) <= 0 || (form.kind === "percent" && Number(form.value) > 100);
-  const datesInvalid = Boolean(form.startsAt && form.endsAt && form.endsAt <= form.startsAt);
-  const monthsInvalid =
-    form.subscriptionDuration === "repeating" &&
-    !(Number(form.subscriptionMonths) >= 1 && Number(form.subscriptionMonths) <= 36);
-  const disabled = pending || !form.code.trim() || valueInvalid || datesInvalid || monthsInvalid;
+  // Shown under each field once the user tries to save (BUG-032: the button used to just do nothing).
+  const [attempted, setAttempted] = useState(false);
+  const errors = {
+    code: !form.code.trim() ? t("اكتب كود الكوبون.", "Enter the coupon code.") : null,
+    value:
+      form.value === "" || Number(form.value) <= 0
+        ? t("أدخل قيمة خصم أكبر من صفر.", "Enter a discount greater than zero.")
+        : form.kind === "percent" && Number(form.value) > 100
+          ? t("النسبة لا تتجاوز 100%.", "A percentage can't exceed 100%.")
+          : null,
+    endsAt:
+      form.startsAt && form.endsAt && form.endsAt <= form.startsAt
+        ? t("تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء.", "The end date must be after the start date.")
+        : null,
+    months:
+      form.subscriptionDuration === "repeating" && !(Number(form.subscriptionMonths) >= 1 && Number(form.subscriptionMonths) <= 36)
+        ? t("من 1 إلى 36 شهرًا.", "Between 1 and 36 months.")
+        : null,
+  };
+  const invalid = Object.values(errors).some(Boolean);
+  const shown = (message: string | null) => (attempted ? message : null);
 
   const submit = () =>
     onSubmit({
@@ -132,7 +153,7 @@ export function CouponForm({
       first_purchase_only: form.firstPurchaseOnly,
       is_active: form.isActive,
       customer_id: coupon?.customer_id ?? null,
-      product_types: form.subscriptions ? ["subscription"] : [],
+      product_types: [...(form.oneOffProducts ? ONE_OFF_TYPES : []), ...(form.subscriptions ? (["subscription"] as const) : [])],
       subscription_duration: form.subscriptionDuration,
       subscription_months: form.subscriptionDuration === "repeating" ? toInt(form.subscriptionMonths) : null,
     });
@@ -140,9 +161,12 @@ export function CouponForm({
   return (
     <form
       className="ma-form"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled) submit();
+        setAttempted(true);
+        if (pending || invalid) return;
+        submit();
       }}
     >
       <div className="ma-form-grid ma-form-grid--2">
@@ -153,6 +177,7 @@ export function CouponForm({
           dir="ltr"
           required
           disabled={locked}
+          error={shown(errors.code)}
           value={form.code}
           onChange={(v) => set("code")(v.toUpperCase().replace(/\s+/g, ""))}
         />
@@ -178,6 +203,7 @@ export function CouponForm({
           dir="ltr"
           required
           disabled={locked}
+          error={shown(errors.value)}
           value={form.value}
           onChange={set("value")}
         />
@@ -190,7 +216,7 @@ export function CouponForm({
         <Field id="coupon-usage" type="number" label={t("حد الاستخدام الكلي", "Total uses")} hint={t("فارغ = بلا حد.", "Empty = unlimited.")} min={1} dir="ltr" value={form.usageLimit} onChange={set("usageLimit")} />
         <Field id="coupon-per-customer" type="number" label={t("لكل عميل", "Uses per customer")} hint={t("فارغ = بلا حد.", "Empty = unlimited.")} min={1} dir="ltr" value={form.perCustomerLimit} onChange={set("perCustomerLimit")} />
         <Field id="coupon-start" type="date" label={t("يبدأ", "Starts")} value={form.startsAt} max={form.endsAt || undefined} onChange={set("startsAt")} />
-        <Field id="coupon-end" type="date" label={t("ينتهي", "Ends")} value={form.endsAt} min={form.startsAt || undefined} onChange={set("endsAt")} />
+        <Field id="coupon-end" type="date" label={t("ينتهي", "Ends")} value={form.endsAt} min={form.startsAt || undefined} error={shown(errors.endsAt)} onChange={set("endsAt")} />
       </div>
 
       <div className="ma-field">
@@ -204,6 +230,13 @@ export function CouponForm({
         </span>
       </div>
 
+      <Check
+        id="coupon-one-off"
+        label={t("يسري على كل المنتجات (بدون الاشتراكات)", "Valid on every product (not subscriptions)")}
+        hint={t("الدورات والدبلومات والدبلومات المباشرة والباقات والاستشارات", "courses, diplomas, live diplomas, packages, bundles, consultations")}
+        checked={form.oneOffProducts}
+        onChange={set("oneOffProducts")}
+      />
       <Check
         id="coupon-subscriptions"
         label={t("يسري على الاشتراكات", "Valid on subscriptions")}
@@ -233,6 +266,8 @@ export function CouponForm({
               min={1}
               max={36}
               label={t("عدد الأشهر", "Months")}
+              required
+              error={shown(errors.months)}
               value={form.subscriptionMonths}
               onChange={set("subscriptionMonths")}
             />
@@ -246,9 +281,14 @@ export function CouponForm({
       <Check id="coupon-active" label={t("مفعّل", "Active")} checked={form.isActive} onChange={set("isActive")} />
       <Field id="coupon-description" type="textarea" rows={3} label={t("ملاحظات", "Notes")} value={form.description} onChange={set("description")} />
 
+      {attempted && invalid ? (
+        <p className="ma-help ma-help--error" role="alert">
+          {t("راجع الحقول المعلَّمة أعلاه قبل الحفظ. الحقول التي تحمل * إجبارية.", "Fix the highlighted fields above. Fields marked * are required.")}
+        </p>
+      ) : null}
       <ErrorAlert error={error} title={t("تعذّر حفظ الكوبون", "Couldn't save the coupon")} />
       <FormActions>
-        <Button type="submit" kind="primary" icon="check" label={pending ? t("جارٍ الحفظ…", "Saving…") : submitLabel} disabled={disabled} />
+        <Button type="submit" kind="primary" icon="check" label={pending ? t("جارٍ الحفظ…", "Saving…") : submitLabel} disabled={pending} />
         <Button kind="ghost" label={t("إلغاء", "Cancel")} href={cancelHref} />
       </FormActions>
     </form>

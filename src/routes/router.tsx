@@ -3,9 +3,14 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 import { Shell } from "@/components/layout/shell";
 import { LandingRedirect, RequireAdmin, RequireScope } from "@/routes/guard";
 import AccessPage from "@/features/iam/pages/access-page";
+import ResourcePoliciesPage from "@/features/iam/pages/resource-policies-page";
+import ActionsPage from "@/features/iam/pages/actions-page";
+import SecurityPage from "@/features/iam/pages/security-page";
+import MySecurityPage from "@/features/iam/pages/my-security-page";
 import UserDetailPage from "@/features/iam/pages/user-detail-page";
 import TeamDetailPage from "@/features/iam/pages/team-detail-page";
 import DashboardPage from "@/features/dashboard/pages/dashboard-page";
+import ExecutivePage from "@/features/executive/pages/executive-page";
 import InboxPage from "@/features/dashboard/pages/inbox-page";
 import SalesOverviewPage from "@/features/sales/pages/sales-overview-page";
 import OrdersPage from "@/features/sales/pages/orders-page";
@@ -31,7 +36,12 @@ import PricingPage from "@/features/pricing/pages/pricing-page";
 import TicketsPage from "@/features/customers/pages/tickets-page";
 import TicketDetailPage from "@/features/customers/pages/ticket-detail-page";
 import AuditPage from "@/features/settings/pages/audit-page";
+import RetentionPage from "@/features/settings/pages/retention-page";
+import SearchIndexPage from "@/features/settings/pages/search-index-page";
 import GeneralSettingsPage from "@/features/settings/pages/general-settings-page";
+import AdminAiAccessPage from "@/features/settings/pages/ai-access-page";
+import AgentActionsPage from "@/features/agents/pages/agent-actions-page";
+import AgentRunsPage from "@/features/agents/pages/agent-runs-page";
 import PartnersPage from "@/features/marketing/pages/partners-page";
 import PartnerNewPage from "@/features/marketing/pages/partner-new-page";
 import PartnerDetailPage from "@/features/marketing/pages/partner-detail-page";
@@ -65,14 +75,37 @@ import SubscriptionFeaturesPage from "@/features/subscriptions/pages/features-pa
 import SubscriberDetailPage from "@/features/subscriptions/pages/subscriber-detail-page";
 import TeamLeadsPage from "@/features/subscriptions/pages/team-leads-page";
 import TeamLeadDetailPage from "@/features/subscriptions/pages/team-lead-detail-page";
+import OnboardingContactPage from "@/features/subscriptions/pages/onboarding-contact-page";
 import CompanyInsightsPage from "@/features/subscriptions/pages/company-insights-page";
 import ConsultationDetailPage from "@/features/learning/pages/consultation-detail-page";
 import ConsultantsPage from "@/features/learning/pages/consultants-page";
 import ConsultantDetailPage from "@/features/learning/pages/consultant-detail-page";
 import InstructorsPage from "@/features/learning/pages/instructors-page";
+import ExpertChangesPage from "@/features/learning/expert-portal/pages/expert-changes-page";
+import ExpertChangePage from "@/features/learning/expert-portal/pages/expert-change-page";
+import ExpertCredentialsPage from "@/features/learning/expert-portal/pages/expert-credentials-page";
+import ExpertCredentialBatchPage from "@/features/learning/expert-portal/pages/expert-credential-batch-page";
 import InstructorNewPage from "@/features/learning/pages/instructor-new-page";
 import ExpertStudioPage from "@/features/learning/expert-profile/expert-studio-page";
 import InstructorDetailPage from "@/features/learning/pages/instructor-detail-page";
+import LabsPage from "@/features/learning/labs/pages/labs-page";
+import LabNewPage from "@/features/learning/labs/pages/lab-new-page";
+import LabsCatalogPage from "@/features/learning/labs/pages/labs-catalog-page";
+import EnginesPage from "@/features/learning/labs/pages/engines-page";
+import EngineNewPage from "@/features/learning/labs/pages/engine-new-page";
+import EngineStudioPage from "@/features/learning/labs/pages/engine-studio-page";
+import PersonasPage from "@/features/learning/labs/pages/personas-page";
+import PersonaEditorPage from "@/features/learning/labs/pages/persona-editor-page";
+import LabDetailPage from "@/features/learning/labs/pages/lab-detail-page";
+import LabStudioPage from "@/features/learning/labs/pages/lab-studio-page";
+import LabAttemptsPage from "@/features/learning/labs/pages/lab-attempts-page";
+import LabAttemptPage from "@/features/learning/labs/pages/lab-attempt-page";
+import LabAnalyticsPage from "@/features/learning/labs/pages/lab-analytics-page";
+import LabAssignmentsPage from "@/features/learning/labs/pages/lab-assignments-page";
+import ChangeRequestsPage from "@/features/learning/labs/pages/change-requests-page";
+import ChangeRequestPage from "@/features/learning/labs/pages/change-request-page";
+import AiAccessPage from "@/features/learning/labs/pages/ai-access-page";
+import OAuthConsentPage from "@/features/learning/labs/pages/oauth-consent-page";
 import AnalyticsSalesPage, {
   CouponsReportPage,
   CustomersReportPage,
@@ -87,6 +120,8 @@ import BehaviorOverviewPage from "@/features/analytics/pages/behavior-page";
 import FunnelsPage from "@/features/analytics/pages/funnels-page";
 import PostHogAnalyticsPage from "@/features/analytics/pages/posthog-page";
 import BehaviorMapPage from "@/features/analytics/pages/behavior-map-page";
+import ReportLibraryPage from "@/features/analytics/pages/report-library-page";
+import ResourcesReportPage from "@/features/analytics/pages/resources-report-page";
 import SearchPage from "@/features/dashboard/pages/search-page";
 import { CertificatesPage as IssuedCertificatesPage } from "@/features/certificates/pages/certificates-page";
 import {
@@ -105,12 +140,18 @@ import {
 import LegacyCatalogRedirect from "@/pages/legacy-catalog-redirect";
 import PlaceholderPage from "@/pages/placeholder";
 import LoginPage from "@/pages/login";
+import SetPasswordPage from "@/pages/set-password";
+import ForgotPasswordPage from "@/pages/forgot-password";
 import NotFoundPage, { RouteErrorPage } from "@/pages/not-found";
 
 const ph = (ar: string, en: string) => <PlaceholderPage titleAr={ar} titleEn={en} />;
 
 export const ROUTER = createBrowserRouter([
   { path: "/login", element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  { path: "/set-password", element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
+  // AI apps (claude.ai, ChatGPT…) asking to connect over OAuth; signed in, but outside the shell.
+  { path: "/oauth/consent", element: <RequireAdmin><OAuthConsentPage /></RequireAdmin>, errorElement: <RouteErrorPage /> },
   {
     path: "/",
     element: (
@@ -126,6 +167,7 @@ export const ROUTER = createBrowserRouter([
 
       // Home
       { path: "dashboard", element: <RequireScope permission="dashboard.read"><DashboardPage /></RequireScope> },
+      { path: "executive", element: <RequireScope permission="executive.use"><ExecutivePage /></RequireScope> },
       { path: "dashboard/inbox", element: <RequireScope permission="dashboard.read"><InboxPage /></RequireScope> },
       { path: "search", element: <RequireScope permission="dashboard.read"><SearchPage /></RequireScope> },
 
@@ -149,6 +191,28 @@ export const ROUTER = createBrowserRouter([
       { path: "sales/offers", element: <OffersPage /> },
 
       // Learning
+      // Practice labs: list, overview, authoring Studio, attempts, analytics and assignments.
+      { path: "learning/labs", element: <LabsPage /> },
+      { path: "learning/labs/new", element: <RequireScope permission="labs.write"><LabNewPage /></RequireScope> },
+      // Engines are admin templates on code runtimes; personas are a reusable library.
+      { path: "learning/labs/engines", element: <EnginesPage /> },
+      { path: "learning/labs/engines/new", element: <RequireScope permission="labs.write"><EngineNewPage /></RequireScope> },
+      { path: "learning/labs/engines/:engineId", element: <EngineStudioPage /> },
+      { path: "learning/labs/engines/:engineId/edit", element: <EngineStudioPage /> },
+      { path: "learning/labs/personas", element: <PersonasPage /> },
+      { path: "learning/labs/personas/new", element: <RequireScope permission="labs.write"><PersonaEditorPage /></RequireScope> },
+      { path: "learning/labs/personas/:personaId", element: <PersonaEditorPage /> },
+      { path: "learning/labs/runtimes", element: <LabsCatalogPage /> },
+      // Publish review requests (AI-authored drafts) and AI access tokens for MCP clients.
+      { path: "learning/labs/changes", element: <ChangeRequestsPage /> },
+      { path: "learning/labs/changes/:changeRequestId", element: <ChangeRequestPage /> },
+      { path: "learning/labs/ai", element: <RequireScope permission="labs.ai"><AiAccessPage /></RequireScope> },
+      { path: "learning/labs/:labId", element: <LabDetailPage /> },
+      { path: "learning/labs/:labId/edit", element: <LabStudioPage />, handle: { studio: true } },
+      { path: "learning/labs/:labId/attempts", element: <LabAttemptsPage /> },
+      { path: "learning/labs/:labId/attempts/:attemptId", element: <LabAttemptPage /> },
+      { path: "learning/labs/:labId/analytics", element: <LabAnalyticsPage /> },
+      { path: "learning/labs/:labId/assignments", element: <LabAssignmentsPage /> },
       { path: "learning/courses", element: <CatalogPage defaultType="course" /> },
       { path: "learning/courses/new", element: <RequireScope permission="catalog.write"><CourseNewPage /></RequireScope> },
       { path: "learning/diplomas", element: <CatalogPage defaultType="diploma" /> },
@@ -172,6 +236,10 @@ export const ROUTER = createBrowserRouter([
       { path: "learning/consultants", element: <ConsultantsPage /> },
       { path: "learning/consultants/:id", element: <ConsultantDetailPage /> },
       { path: "learning/instructors", element: <InstructorsPage /> },
+      { path: "learning/expert-credentials", element: <RequireScope permission="experts.credentials"><ExpertCredentialsPage /></RequireScope> },
+      { path: "learning/expert-credentials/:batchId", element: <RequireScope permission="experts.credentials"><ExpertCredentialBatchPage /></RequireScope> },
+      { path: "learning/expert-changes", element: <RequireScope permission="experts.review"><ExpertChangesPage /></RequireScope> },
+      { path: "learning/expert-changes/:changeRequestId", element: <RequireScope permission="experts.review"><ExpertChangePage /></RequireScope> },
       // Literal `new` before the catch-all (`/:trainerId` would otherwise swallow it).
       { path: "learning/instructors/new", element: <RequireScope permission="instructors.write"><InstructorNewPage /></RequireScope> },
       { path: "learning/instructors/:trainerId", element: <InstructorDetailPage /> },
@@ -211,9 +279,11 @@ export const ROUTER = createBrowserRouter([
       { path: "subscriptions/team-leads", element: <TeamLeadsPage /> },
       { path: "subscriptions/team-leads/:id", element: <TeamLeadDetailPage /> },
       { path: "subscriptions/company-insights", element: <CompanyInsightsPage /> },
+      { path: "subscriptions/onboarding-contact", element: <OnboardingContactPage /> },
       { path: "companies/leads", element: <TeamLeadsPage /> },
       { path: "companies/leads/:id", element: <TeamLeadDetailPage /> },
       { path: "companies/insights", element: <CompanyInsightsPage /> },
+      { path: "companies/onboarding-contact", element: <OnboardingContactPage /> },
 
       // Customers
       { path: "customers", element: <CustomersPage /> },
@@ -252,6 +322,8 @@ export const ROUTER = createBrowserRouter([
       { path: "analytics/affiliates/legacy", element: <AffiliatesReportPage /> },
       { path: "analytics/ratings", element: <RatingsPage /> },
       { path: "analytics/certificates", element: <CertificatesPage /> },
+      { path: "analytics/resources", element: <ResourcesReportPage /> },
+      { path: "analytics/library", element: <ReportLibraryPage /> },
       { path: "analytics/behavior", element: <BehaviorOverviewPage /> },
       { path: "analytics/funnels", element: <FunnelsPage /> },
       { path: "analytics/posthog", element: <PostHogAnalyticsPage /> },
@@ -265,6 +337,11 @@ export const ROUTER = createBrowserRouter([
       { path: "access/teams/:groupId", element: <RequireScope permission="iam.read"><TeamDetailPage /></RequireScope> },
       { path: "access/policies", element: <RequireScope permission="iam.read"><AccessPage /></RequireScope> },
       { path: "access/audit", element: <RequireScope permission="iam.read"><AccessPage /></RequireScope> },
+      { path: "access/simulator", element: <RequireScope permission="iam.read"><AccessPage /></RequireScope> },
+      { path: "access/resources", element: <RequireScope permission="iam.read"><ResourcePoliciesPage /></RequireScope> },
+      { path: "access/actions", element: <RequireScope permission="iam.read"><ActionsPage /></RequireScope> },
+      { path: "account/security", element: <MySecurityPage /> },
+      { path: "access/security", element: <RequireScope permission="security.read"><SecurityPage /></RequireScope> },
 
       // Settings
       { path: "settings/general", element: <GeneralSettingsPage /> },
@@ -275,6 +352,12 @@ export const ROUTER = createBrowserRouter([
       { path: "settings/integrations", element: <Navigate to="/settings/general" replace /> },
       { path: "settings/notifications", element: <NotificationsPage /> },
       { path: "settings/audit", element: <AuditPage /> },
+      { path: "settings/retention", element: <RequireScope permission="retention.read"><RetentionPage /></RequireScope> },
+      { path: "settings/search-index", element: <RequireScope permission="searchIndex.read"><SearchIndexPage /></RequireScope> },
+      { path: "settings/ai", element: <RequireScope permission="ai.use"><AdminAiAccessPage /></RequireScope> },
+      { path: "settings/copilot", element: <Navigate to="/ai/agents/actions" replace /> },
+      { path: "ai/agents/actions", element: <RequireScope permission="agents.use"><AgentActionsPage /></RequireScope> },
+      { path: "ai/agents/runs", element: <RequireScope permission="agents.use"><AgentRunsPage /></RequireScope> },
 
       // Unknown paths stay in the shell and say so, instead of silently bouncing to the dashboard.
       { path: "*", element: <NotFoundPage /> },

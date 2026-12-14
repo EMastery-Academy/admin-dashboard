@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   getCoreRowModel,
   getSortedRowModel,
@@ -10,15 +10,18 @@ import {
 
 import { useT } from "@/lib/i18n";
 import { Button, Empty, ErrorAlert, Loading } from "@/components/ui/kit";
+import { Icon } from "@/components/ui/icon";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ExportActions } from "@/components/reports/export-actions";
+import type { AdvancedExportSource } from "@/components/reports/export-dialog";
 import { toExportColumns } from "@/lib/export/columns";
 import { readDomTable } from "@/lib/export/dom-table";
 import { useTableExport } from "@/lib/export/use-table-export";
@@ -49,6 +52,11 @@ export type Column<T> = {
   exportCurrency?: (row: T) => string | null | undefined;
   /** Set `false` for action/avatar columns that must not appear in exports. */
   exportable?: boolean;
+  /**
+   * Always shown: the column menu lists it as fixed and "hide all" leaves it (QA BUG-094). Defaults to
+   * the first column (the row's name/number) and to header-less action columns.
+   */
+  essential?: boolean;
 };
 
 /** Enables the Export menu (Excel, and PDF when `pdf`). Without `fetchAll` the current rows are exported. */
@@ -61,7 +69,18 @@ export type TableExport<T> = {
   extraColumns?: ExportColumn<T>[];
   /** Fetch the whole filtered result (paged lists); receives the row cap. */
   fetchAll?: (max: number, onProgress?: (done: number, total: number) => void) => Promise<{ items: T[]; truncated: boolean }>;
+  /** Fetch rows `start` (0-based) to `start + count` only, for range exports (e.g. records 50–80). */
+  fetchRange?: (start: number, count: number, onProgress?: (done: number, total: number) => void) => Promise<{ items: T[]; total: number }>;
+  /** Total rows matching the active search/filters, shown in the advanced export. */
+  total?: number;
 };
+
+// The advanced export (and its report editor) loads on first use.
+const ExportDialog = lazy(() => import("@/components/reports/export-dialog").then((module) => ({ default: module.ExportDialog }))) as unknown as ComponentType<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  source: AdvancedExportSource<unknown>;
+}>;
 
 /** Page heading for automatic exports (the page's `<h1>`), falling back to the document title. */
 function autoTitle(): string {
@@ -136,8 +155,9 @@ export function DataTable<T>({
 
   const tableColumns = useMemo<ColumnDef<T>[]>(
     () =>
-      columns.map((column) => ({
+      columns.map((column, index) => ({
         id: column.key,
+        enableHiding: !(column.essential ?? (index === 0 || !column.header.trim())),
         accessorFn: (row: T) => (column.sortValue ? column.sortValue(row) : (row as Record<string, unknown>)[column.key]),
         enableSorting: manual ? Boolean(column.sortKey) : Boolean(column.sortable),
         meta: { header: column.header, align: column.align, width: column.width } satisfies Meta,
@@ -197,11 +217,36 @@ export function DataTable<T>({
       : undefined,
   );
   const active = explicit ? exporter : autoExporter;
+
+  const [advanced, setAdvanced] = useState<AdvancedExportSource<unknown> | null>(null);
+  const openAdvanced = () => {
+    if (explicit) {
+      const all = [...toExportColumns(columns), ...(explicit.extraColumns ?? [])];
+      const source: AdvancedExportSource<T> = {
+        title: explicit.title,
+        filename: explicit.filename,
+        columns: all,
+        defaultKeys: [...toExportColumns(columns, visibleKeys), ...(explicit.extraColumns ?? [])].map((column) => column.key),
+        meta: explicit.meta,
+        pageRows: table.getSortedRowModel().rows.map((row) => row.original),
+        total: explicit.total,
+        fetchAll: explicit.fetchAll,
+        fetchRange: explicit.fetchRange,
+      };
+      setAdvanced(source as unknown as AdvancedExportSource<unknown>);
+      return;
+    }
+    // Automatic export: what the table shows (visible columns, current rows and sort).
+    const read = readDomTable(rootRef.current ?? document.body);
+    const source: AdvancedExportSource<string[]> = { title: autoTitle(), filename: autoFilename(), columns: read.columns, pageRows: read.rows };
+    setAdvanced(source as unknown as AdvancedExportSource<unknown>);
+  };
   const exportMenu =
     exportConfig !== false && (exportConfig ? exportConfig.fetchAll || rows.length > 0 : rows.length > 0) ? (
       <ExportActions
         onExportExcel={active.exportExcel}
         onExportPdf={explicit?.pdf ? active.exportPdf : undefined}
+        onAdvanced={openAdvanced}
         isExportingExcel={active.busy === "xlsx"}
         isExportingPdf={active.busy === "pdf"}
         disabled={loading || Boolean(error)}
@@ -209,6 +254,11 @@ export function DataTable<T>({
     ) : null;
 
   const hideable = table.getAllColumns().filter((column) => column.getCanHide());
+  // Essential columns with a header are listed as fixed (checked, locked) so it is clear why they stay.
+  const fixedColumns = table.getAllColumns().filter((column) => !column.getCanHide() && (column.columnDef.meta as Meta | undefined)?.header.trim());
+  const hiddenCount = hideable.filter((column) => !column.getIsVisible()).length;
+  const allCount = table.getAllColumns().filter((column) => (column.columnDef.meta as Meta | undefined)?.header.trim()).length;
+  const shownCount = allCount - hiddenCount;
   const showToggle = (showColumnToggle ?? columns.length > 5) && hideable.length > 2 && rows.length > 0;
 
   let body: ReactNode;
@@ -222,11 +272,40 @@ export function DataTable<T>({
       {showToggle ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button sm icon="layers" label={t("الأعمدة", "Columns")} />
+          <Button
+            sm
+            icon="layers"
+            label={hiddenCount ? t(`الأعمدة (${shownCount}/${allCount})`, `Columns (${shownCount}/${allCount})`) : t("الأعمدة", "Columns")}
+          />
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent className="ma-colmenu">
           <DropdownMenuLabel>{t("إظهار الأعمدة", "Toggle columns")}</DropdownMenuLabel>
+          <div className="ma-colmenu__bulk">
+            <DropdownMenuItem disabled={!hiddenCount} onSelect={(event) => { event.preventDefault(); table.toggleAllColumnsVisible(true); }}>
+              {t("إظهار الكل", "Show all")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={hideable.every((column) => !column.getIsVisible())}
+              onSelect={(event) => {
+                event.preventDefault();
+                setColumnVisibility(Object.fromEntries(hideable.map((column) => [column.id, false])));
+              }}
+            >
+              {t("إخفاء الكل", "Hide all")}
+            </DropdownMenuItem>
+          </div>
           <DropdownMenuSeparator />
+          {fixedColumns.map((column) => {
+            const meta = column.columnDef.meta as Meta | undefined;
+            return (
+              <DropdownMenuCheckboxItem key={column.id} checked disabled className="ma-colmenu__fixed">
+                <span className="ma-colmenu__name">{meta?.header ?? column.id}</span>
+                <span className="ma-colmenu__lock" aria-label={t("أساسي، لا يُخفى", "Essential, always shown")}>
+                  <Icon name="lock" />
+                </span>
+              </DropdownMenuCheckboxItem>
+            );
+          })}
           {hideable.map((column) => {
             const meta = column.columnDef.meta as Meta | undefined;
             return (
@@ -236,7 +315,7 @@ export function DataTable<T>({
                 onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
                 onSelect={(event) => event.preventDefault()}
               >
-                {meta?.header ?? column.id}
+                <span className="ma-colmenu__name">{meta?.header ?? column.id}</span>
               </DropdownMenuCheckboxItem>
             );
           })}
@@ -302,6 +381,11 @@ export function DataTable<T>({
         </Table>
       )}
       {body ? null : footer}
+      {advanced ? (
+        <Suspense fallback={null}>
+          <ExportDialog open onOpenChange={(open) => (open ? undefined : setAdvanced(null))} source={advanced} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

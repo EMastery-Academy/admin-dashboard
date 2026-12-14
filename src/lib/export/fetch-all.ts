@@ -1,7 +1,7 @@
 import type { PageResult } from "@/components/ui/paged-list";
 import { ApiError } from "@/lib/api/client";
 
-export const EXCEL_ROW_LIMIT = 5_000;
+export const EXCEL_ROW_LIMIT = 50_000;
 export const PDF_ROW_LIMIT = 500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,19 +25,24 @@ async function withRetry<R>(run: () => Promise<R>): Promise<R> {
  */
 export async function fetchAllPages<T>(
   fetchPage: (offset: number, limit: number) => Promise<PageResult<T>>,
-  { pageSize = 50, max = EXCEL_ROW_LIMIT, onProgress }: { pageSize?: number; max?: number; onProgress?: (done: number, total: number) => void } = {},
+  {
+    pageSize = 100,
+    max = EXCEL_ROW_LIMIT,
+    start = 0,
+    onProgress,
+  }: { pageSize?: number; max?: number; /** 0-based row to start at (range exports). */ start?: number; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<{ items: T[]; total: number; truncated: boolean }> {
   const items: T[] = [];
   let total = Infinity;
   // Advance by the requested window, not by `items.length`: some lists filter a page client-side, so a page can hold fewer rows than were requested.
-  let offset = 0;
+  let offset = Math.max(0, start);
   while (offset < total && items.length < max) {
     const limit = Math.min(pageSize, max - items.length);
     const page = await withRetry(() => fetchPage(offset, limit));
     total = page.total;
     items.push(...page.items);
     offset += limit;
-    onProgress?.(Math.min(offset, total), total);
+    onProgress?.(Math.min(items.length, max), Math.min(total - start, max));
   }
   return { items, total: Number.isFinite(total) ? total : items.length, truncated: offset < total };
 }

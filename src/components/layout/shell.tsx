@@ -6,7 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { navigation, flatItems, type NavModule } from "@/config/navigation";
 import { adminSearch, searchKeys } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { canSeeModule, canSeeNavItem, resolveActiveItem } from "@/lib/permissions";
+import { canSeeModule, canSeeNavItem, resolveActiveItem, useCan } from "@/lib/permissions";
 import { useAdminAuth } from "@/lib/auth/store";
 import { useLang, useLangStore, translate, useT } from "@/lib/i18n";
 import { MenuIcon, SearchIcon, type AnimatedIconHandle } from "@/components/icons/animated";
@@ -23,6 +23,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { initialsOf } from "@/lib/status";
+import { readOrigin, type NavOrigin } from "@/lib/nav-origin";
+import { AgentLauncher, CopilotButton, CopilotPanel } from "@/features/agents/components/copilot-panel";
+import { useCopilot } from "@/features/agents/store";
 import { CommandPalette, KIND_META, useCommandPalette, usePaletteStore } from "./command-palette";
 
 const COLLAPSED_KEY = "admin.sidebarCollapsed";
@@ -64,6 +67,9 @@ export function Shell() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [navOpen, setNavOpen] = useState(false);
   const palette = useCommandPalette();
+  const canAgents = useCan("agents.use");
+  const canAi = useCan("ai.use");
+  const copilotAllowed = canAgents && canAi;
   const studio = useMatches().some((match) => (match.handle as { studio?: boolean } | undefined)?.studio);
 
   useEffect(() => {
@@ -86,11 +92,14 @@ export function Shell() {
       } else if (key === "b") {
         event.preventDefault();
         setCollapsed((value) => !value);
+      } else if (key === "j" && copilotAllowed) {
+        event.preventDefault();
+        useCopilot.getState().toggle();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [copilotAllowed]);
 
   const nav = useMemo(() => {
     const visible = navigation
@@ -129,18 +138,49 @@ export function Shell() {
     ? true
     : canSeeModule(active.module, admin?.scopes) && canSeeNavItem(active, admin?.scopes);
 
+  // Where this page was opened from (ops inbox → tickets…): kept while the user stays inside the page
+  // it was opened on, so a ticket opened from the list still leads back to the inbox (QA BUG-091).
+  const stateOrigin = readOrigin(location.state);
+  const [origin, setOrigin] = useState<{ from: NavOrigin; scope: string } | null>(null);
+  const [originKey, setOriginKey] = useState(location.key);
+  if (originKey !== location.key) {
+    setOriginKey(location.key);
+    if (stateOrigin) setOrigin({ from: stateOrigin, scope: location.pathname });
+    else if (origin && !(location.pathname === origin.scope || location.pathname.startsWith(`${origin.scope}/`))) setOrigin(null);
+  }
+  const keptOrigin =
+    stateOrigin ??
+    (origin && (location.pathname === origin.scope || location.pathname.startsWith(`${origin.scope}/`)) ? origin.from : null);
+
   const crumbs = useMemo(() => {
     if (!active) return [];
     const moduleHref = active.module.sections[0]?.items[0]?.href;
-    const out: [string, string][] = [[translate(lang, active.module.title.ar, active.module.title.en), moduleHref]];
-    if (active.parent && active.parent.href !== moduleHref) {
-      out.push([translate(lang, active.parent.title.ar, active.parent.title.en), active.parent.href]);
+    const out: [string, string][] = [];
+    if (keptOrigin && keptOrigin.href !== active.href) {
+      out.push([translate(lang, keptOrigin.ar, keptOrigin.en), keptOrigin.href]);
+    } else {
+      out.push([translate(lang, active.module.title.ar, active.module.title.en), moduleHref]);
+      if (active.parent && active.parent.href !== moduleHref) {
+        out.push([translate(lang, active.parent.title.ar, active.parent.title.en), active.parent.href]);
+      }
     }
-    if (active.href !== moduleHref && (!active.parent || active.href !== active.parent.href)) {
+    if (active.href !== out[out.length - 1]?.[1]) {
       out.push([translate(lang, active.title.ar, active.title.en), active.href]);
     }
+    // A page below its nav item (detail, new, edit) gets its own last crumb, so the list above is a link
+    // back (QA BUG-096).
+    const rest = location.pathname.startsWith(`${active.href}/`) ? location.pathname.slice(active.href.length + 1) : "";
+    if (rest) {
+      const last = rest.split("/").filter(Boolean).pop() ?? "";
+      const label =
+        last === "new" ? translate(lang, "جديد", "New") : last === "edit" ? translate(lang, "تعديل", "Edit") : translate(lang, "التفاصيل", "Details");
+      out.push([label, ""]);
+    }
     return out;
-  }, [active, lang]);
+  }, [active, lang, keptOrigin, location.pathname]);
+  // Back link on sub-pages and on pages opened from elsewhere (not on every top-level page).
+  const isSubPage = Boolean(active && location.pathname.startsWith(`${active.href}/`));
+  const back = (isSubPage || keptOrigin) && crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
 
   return (
     <div className={cn("ma-shell", studio && "is-studio", collapsed && "is-sidebar-collapsed", navOpen && "is-nav-open")}>
@@ -214,6 +254,12 @@ export function Shell() {
             />
           )}
           <nav className="ma-topbar__crumbs ma-breadcrumbs" aria-label={t("مسار التنقل", "Breadcrumb")}>
+            {back?.[1] ? (
+              <Link className="ma-crumb-back" to={back[1]} aria-label={t(`رجوع إلى ${back[0]}`, `Back to ${back[0]}`)}>
+                <Icon name="chevronStart" className="ma-icon-dir" />
+                <span>{t("رجوع", "Back")}</span>
+              </Link>
+            ) : null}
             <ol>
               {crumbs.map(([label, href], index) => {
                 const last = index === crumbs.length - 1;
@@ -232,6 +278,7 @@ export function Shell() {
           </nav>
           <div className="ma-topbar__actions">
             <SearchButton label={t("بحث شامل أو أمر", "Search everything or jump to")} onClick={palette.show} />
+            {copilotAllowed ? <CopilotButton /> : null}
             <LangToggle />
             <ThemeToggle />
             <AccountMenu email={admin?.email ?? ""} onSignOut={async () => {
@@ -251,6 +298,9 @@ export function Shell() {
           )}
         </main>
       </div>
+      {copilotAllowed ? <CopilotPanel /> : null}
+      {/* The page's own agent (Sales on sales pages…); the Executive room has its own CEO chat. */}
+      {copilotAllowed && !location.pathname.startsWith("/executive") ? <AgentLauncher /> : null}
     </div>
   );
 }
@@ -634,6 +684,10 @@ function AccountMenu({ email, onSignOut }: { email: string; onSignOut: () => voi
             <DropdownMenuSeparator />
           </>
         ) : null}
+        <DropdownMenuItem onSelect={() => navigate("/account/security")}>
+          <Icon name="lock" />
+          {t("التحقق الثنائي", "Two-factor sign-in")}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate("/access/users")}>
           <Icon name="users" />
           {t("الفريق والأدوار", "Team & roles")}

@@ -53,6 +53,20 @@ export const navigation: NavModule[] = [
     ],
   },
   {
+    id: "executive",
+    title: { ar: "الغرفة التنفيذية", en: "Executive room" },
+    icon: "star",
+    scopes: ["admin:ai:executive"],
+    sections: [
+      {
+        title: { ar: "الإدارة التنفيذية", en: "Executive" },
+        items: [
+          { title: { ar: "الغرفة التنفيذية", en: "Executive room" }, href: "/executive", permission: "executive.use" },
+        ],
+      },
+    ],
+  },
+  {
     id: "sales",
     title: { ar: "المبيعات", en: "Sales" },
     icon: "cart",
@@ -84,7 +98,7 @@ export const navigation: NavModule[] = [
     id: "learning",
     title: { ar: "التعلم", en: "Learning" },
     icon: "book",
-    scopes: ["admin:catalog:write"],
+    scopes: ["admin:catalog:write", "admin:labs:read", "admin:labs:write", "admin:labs:publish", "admin:labs:analytics", "admin:labs:assign", "admin:labs:ai"],
     sections: [
       {
         title: { ar: "البرامج والمقررات", en: "Courses & Programs" },
@@ -143,6 +157,25 @@ export const navigation: NavModule[] = [
         ],
       },
       {
+        title: { ar: "المختبرات العملية", en: "Practice labs" },
+        items: [
+          {
+            title: { ar: "المختبرات", en: "Labs" },
+            href: "/learning/labs",
+            permission: "labs.read",
+            children: [
+              { title: { ar: "قائمة المختبرات", en: "All labs" }, href: "/learning/labs", permission: "labs.read" },
+              { title: { ar: "مختبر جديد", en: "New lab" }, href: "/learning/labs/new", permission: "labs.write" },
+              { title: { ar: "المحرّكات", en: "Engines" }, href: "/learning/labs/engines", permission: "labs.read" },
+              { title: { ar: "الشخصيات", en: "Personas" }, href: "/learning/labs/personas", permission: "labs.read" },
+              { title: { ar: "آليات التشغيل والبلوكات", en: "Runtimes & artifacts" }, href: "/learning/labs/runtimes", permission: "labs.read" },
+              { title: { ar: "طلبات المراجعة", en: "Review requests" }, href: "/learning/labs/changes", permission: "labs.read" },
+              { title: { ar: "وصول الذكاء الاصطناعي", en: "AI access" }, href: "/learning/labs/ai", permission: "labs.ai" },
+            ],
+          },
+        ],
+      },
+      {
         title: { ar: "التقديم", en: "Delivery" },
         items: [
           { title: { ar: "الشهادات", en: "Certificates" }, href: "/learning/certificates", permission: "certificates.read" },
@@ -155,7 +188,7 @@ export const navigation: NavModule[] = [
     id: "trainers",
     title: { ar: "المدربون", en: "Trainers" },
     icon: "user",
-    scopes: ["admin:catalog:write"],
+    scopes: ["admin:catalog:write", "admin:experts:review", "admin:experts:credentials"],
     sections: [
       {
         title: { ar: "إدارة المدربين", en: "Trainers management" },
@@ -170,6 +203,8 @@ export const navigation: NavModule[] = [
             ],
           },
           { title: { ar: "طلبات المدربين", en: "Trainer requests" }, href: "/learning/applications", permission: "instructors.read", badge: "applications" },
+          { title: { ar: "مسودات الخبراء", en: "Expert drafts" }, href: "/learning/expert-changes", permission: "experts.review" },
+          { title: { ar: "دخول الخبراء", en: "Expert sign-ins" }, href: "/learning/expert-credentials", permission: "experts.credentials" },
         ],
       },
     ],
@@ -222,6 +257,7 @@ export const navigation: NavModule[] = [
           { title: { ar: "المشتركون", en: "Subscribers" }, href: "/subscriptions/subscribers", permission: "subscribers.read" },
           { title: { ar: "طلبات الشركات", en: "Company leads" }, href: "/subscriptions/team-leads", permission: "subscribers.read" },
           { title: { ar: "مؤشرات الشركات", en: "Company insights" }, href: "/subscriptions/company-insights", permission: "subscriptions.read" },
+          { title: { ar: "مسؤول تهيئة الشركات", en: "Onboarding contact" }, href: "/subscriptions/onboarding-contact", permission: "subscriptions.read" },
         ],
       },
     ],
@@ -241,15 +277,12 @@ export const navigation: NavModule[] = [
           { title: { ar: "الشرائح", en: "Segments" }, href: "/customers/segments", permission: "customers.read" },
         ],
       },
-      {
-        title: { ar: "الدعم", en: "Support" },
-        items: [{ title: { ar: "التذاكر", en: "Tickets" }, href: "/customers/tickets", permission: "tickets.read", badge: "tickets" }],
-      },
     ],
   },
   {
-    // Main-rail entry for customer support. The same page stays linked from Customers above,
-    // so both paths keep working; `priority` makes this the module the rail highlights.
+    // Main-rail entry for customer support (its only entry: listing it under Customers too
+    // confused staff, BUG-050). The URL stays /customers/tickets; `priority` makes this the
+    // module the rail highlights for it.
     id: "support",
     title: { ar: "الدعم", en: "Support" },
     icon: "ticket",
@@ -327,6 +360,8 @@ export const navigation: NavModule[] = [
           { title: { ar: "المسوقون", en: "Affiliates" }, href: "/analytics/affiliates", permission: "reports.affiliates" },
           { title: { ar: "التقييمات", en: "Ratings" }, href: "/analytics/ratings", permission: "reports.ratings" },
           { title: { ar: "الشهادات", en: "Certificates" }, href: "/analytics/certificates", permission: "reports.certificates" },
+          { title: { ar: "الموارد", en: "Resources" }, href: "/analytics/resources", permission: "reports.products" },
+          { title: { ar: "مكتبة التقارير", en: "Reports library" }, href: "/analytics/library", permission: "reports" },
         ],
       },
       {
@@ -344,7 +379,7 @@ export const navigation: NavModule[] = [
     id: "access",
     title: { ar: "إدارة الوصول", en: "Access" },
     icon: "shield",
-    scopes: ["admin:iam:read", "admin:iam:manage"],
+    scopes: ["admin:iam:read", "admin:iam:manage", "admin:security:read", "admin:security:manage"],
     sections: [
       {
         title: { ar: "الفرق والسياسات", en: "Teams & policies" },
@@ -352,7 +387,16 @@ export const navigation: NavModule[] = [
           { title: { ar: "المستخدمون", en: "Users" }, href: "/access/users", permission: "iam.users" },
           { title: { ar: "الفرق", en: "Teams" }, href: "/access/teams", permission: "iam.teams" },
           { title: { ar: "السياسات والقوالب", en: "Policies & templates" }, href: "/access/policies", permission: "iam.policies" },
+          { title: { ar: "الإجراءات والصلاحيات", en: "Actions & permissions" }, href: "/access/actions", permission: "iam.policies" },
+          { title: { ar: "سياسات السجلات", en: "Record policies" }, href: "/access/resources", permission: "iam.policies" },
+          { title: { ar: "محاكي السياسات", en: "Policy simulator" }, href: "/access/simulator", permission: "iam.policies" },
           { title: { ar: "سجل التدقيق والتتبع", en: "Audit & tracing" }, href: "/access/audit", permission: "iam.audit" },
+        ],
+      },
+      {
+        title: { ar: "الأمن", en: "Security" },
+        items: [
+          { title: { ar: "الأمن والتدقيق", en: "Security & audit" }, href: "/access/security", permission: "security.read" },
         ],
       },
     ],
@@ -361,7 +405,7 @@ export const navigation: NavModule[] = [
     id: "settings",
     title: { ar: "الإعدادات", en: "Settings" },
     icon: "settings",
-    scopes: ["admin:operations:read", "admin:operations:manage"],
+    scopes: ["admin:operations:read", "admin:operations:manage", "admin:retention:read", "admin:retention:manage", "admin:catalog:read", "admin:catalog:write", "admin:ai:use"],
     sections: [
       {
         title: { ar: "مساحة العمل", en: "Workspace" },
@@ -372,6 +416,11 @@ export const navigation: NavModule[] = [
           // for secrets and configuration (backend routes answer 404).
           { title: { ar: "الإشعارات", en: "Notifications" }, href: "/settings/notifications", permission: "settings.read" },
           { title: { ar: "سجل التدقيق", en: "Audit log" }, href: "/settings/audit", permission: "audit.read" },
+          { title: { ar: "الاحتفاظ بالبيانات", en: "Data retention" }, href: "/settings/retention", permission: "retention.read" },
+          { title: { ar: "فهرسة المحتوى", en: "Content indexing" }, href: "/settings/search-index", permission: "searchIndex.read" },
+          { title: { ar: "وصول الذكاء الاصطناعي", en: "AI access" }, href: "/settings/ai", permission: "ai.use" },
+          { title: { ar: "موافقات الوكلاء", en: "Agent approvals" }, href: "/ai/agents/actions", permission: "agents.use" },
+          { title: { ar: "سجل تشغيل الوكلاء", en: "Agent run history" }, href: "/ai/agents/runs", permission: "agents.use" },
         ],
       },
     ],
@@ -380,13 +429,14 @@ export const navigation: NavModule[] = [
     id: "companies",
     title: { ar: "الشركات", en: "Companies" },
     icon: "building",
-    scopes: ["admin:catalog:write", "admin:entitlements:read"],
+    scopes: ["admin:catalog:read", "admin:catalog:write", "admin:entitlements:read"],
     sections: [{
       title: { ar: "الطلبات والاشتراكات", en: "Requests & subscriptions" },
       items: [
         { title: { ar: "طلبات التدريب", en: "Training requests" }, href: "/companies", permission: "instructors.read" },
         { title: { ar: "طلبات اشتراكات الشركات", en: "Subscription requests" }, href: "/companies/leads", permission: "subscribers.read" },
         { title: { ar: "مؤشرات الشركات", en: "Company insights" }, href: "/companies/insights", permission: "subscriptions.read" },
+        { title: { ar: "مسؤول تهيئة الشركات", en: "Onboarding contact" }, href: "/companies/onboarding-contact", permission: "subscriptions.read" },
       ],
     }],
   },

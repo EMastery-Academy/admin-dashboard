@@ -10,6 +10,9 @@ import { SearchIcon, type AnimatedIconHandle } from "@/components/icons/animated
 import { SelectField } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Pagination } from "@/components/ui/primitives";
+import { pageSizeChoices, usePageSize } from "@/lib/use-page-size";
+
+import { KanbanBoard, ViewToggle, type KanbanConfig } from "@/components/ui/kanban-board";
 
 export type PageResult<T> = {
   items: T[];
@@ -41,6 +44,8 @@ export type PagedListProps<T> = {
     sort?: SortState;
   }) => Promise<PageResult<T>>;
   columns: Column<T>[];
+  board?: Omit<KanbanConfig<T>, "queryKey" | "fetchPage"> & { stageFilterKey: string };
+
   searchPlaceholder?: string;
   /** Select filters wired straight to API query params. */
   filters?: ListFilter[];
@@ -49,7 +54,10 @@ export type PagedListProps<T> = {
   /** Extra controls rendered after the filters (e.g. a source switch). */
   toolbar?: ReactNode;
   empty?: string;
+  /** Default rows per page; staff can switch to 10/20/50/100 (remembered per list). */
   pageSize?: number;
+  /** The endpoint's `limit` maximum: larger page sizes are not offered (default 100). */
+  maxPageSize?: number;
   /** Refresh this list on navigation and when the admin returns to the browser tab. */
   refreshOnFocus?: boolean;
   /**
@@ -79,23 +87,27 @@ export function PagedList<T>({
   queryKeyBase,
   fetchPage,
   columns,
+  board,
   searchPlaceholder,
   filters,
   multiFilters,
   toolbar,
   empty,
-  pageSize = 25,
+  pageSize: defaultPageSize = 25,
+  maxPageSize = 100,
   refreshOnFocus = false,
   sort,
   exportConfig,
 }: PagedListProps<T>) {
   const t = useT();
+  const [view, setView] = useState<"board" | "table">(board ? "board" : "table");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
   const [multiValues, setMultiValues] = useState<Record<string, string[]>>({});
   const [order, setOrder] = useState<SortState | undefined>(sort?.initial);
+  const [pageSize, setPageSize] = usePageSize(queryKeyBase, defaultPageSize, maxPageSize);
 
   const changeSort = (next: SortState) => {
     setOrder(next);
@@ -103,7 +115,8 @@ export function PagedList<T>({
   };
 
   const result = useQuery({
-    queryKey: [...queryKeyBase, { search, offset, values, multiValues, order }],
+    enabled: !board || view === "table",
+    queryKey: [...queryKeyBase, { search, offset, pageSize, values, multiValues, order }],
     queryFn: () =>
       fetchPage({ query: search || undefined, offset, limit: pageSize, filters: values, multi: multiValues, sort: order }),
     ...(refreshOnFocus ? { staleTime: 0, refetchOnMount: "always" as const, refetchOnWindowFocus: true } : {}),
@@ -128,34 +141,7 @@ export function PagedList<T>({
     searchPlaceholder || (filters && filters.length) || (multiFilters && multiFilters.length) || toolbar || sort,
   );
 
-  return (
-    <Card flush>
-      <DataTable
-        columns={columns}
-        rows={result.data?.items ?? []}
-        empty={empty}
-        loading={result.isLoading}
-        error={result.error}
-        exportConfig={
-          exportConfig
-            ? {
-                filename: exportConfig.filename,
-                title: exportConfig.title,
-                pdf: exportConfig.pdf,
-                extraColumns: exportConfig.extraColumns,
-                meta: { filters: [...(exportConfig.describe?.() ?? []), ...activeFilters] },
-                fetchAll: async (max, onProgress) => {
-                  const all = await fetchAllPages(
-                    (from, limit) =>
-                      fetchPage({ query: search || undefined, offset: from, limit, filters: values, multi: multiValues, sort: order }),
-                    { pageSize: exportConfig.fetchSize, max, onProgress },
-                  );
-                  return { items: all.items, truncated: all.truncated };
-                },
-              }
-            : undefined
-        }
-        toolbar={
+  const controls = (
           hasToolbar ? (
             <>
               {searchPlaceholder ? (
@@ -215,13 +201,71 @@ export function PagedList<T>({
               {toolbar}
             </>
           ) : undefined
+  );
+  return (
+    <Card flush>
+      {board ? <div className="ma-board-toolbar"><ViewToggle value={view} onChange={setView} />{controls}</div> : null}
+      {board && view === "board" ? <KanbanBoard {...board}
+        visibleStage={values[board.stageFilterKey] || undefined}
+        queryKey={[...queryKeyBase, "board", { search, values, multiValues, order }]}
+        fetchPage={(stage, offset) => fetchPage({ query: search || undefined, offset, limit: 25,
+          filters: { ...values, [board.stageFilterKey]: stage }, multi: multiValues, sort: order })}
+      /> : (
+
+      <DataTable
+        toolbar={board ? undefined : controls}
+        columns={columns}
+        rows={result.data?.items ?? []}
+        empty={empty}
+        loading={result.isLoading}
+        error={result.error}
+        exportConfig={
+          exportConfig
+            ? {
+                filename: exportConfig.filename,
+                title: exportConfig.title,
+                pdf: exportConfig.pdf,
+                extraColumns: exportConfig.extraColumns,
+                meta: { filters: [...(exportConfig.describe?.() ?? []), ...activeFilters] },
+                fetchAll: async (max, onProgress) => {
+                  const all = await fetchAllPages(
+                    (from, limit) =>
+                      fetchPage({ query: search || undefined, offset: from, limit, filters: values, multi: multiValues, sort: order }),
+                    { pageSize: exportConfig.fetchSize, max, onProgress },
+                  );
+                  return { items: all.items, truncated: all.truncated };
+                },
+                fetchRange: async (start, count, onProgress) => {
+                  const part = await fetchAllPages(
+                    (from, limit) =>
+                      fetchPage({ query: search || undefined, offset: from, limit, filters: values, multi: multiValues, sort: order }),
+                    { pageSize: exportConfig.fetchSize, max: count, start, onProgress },
+                  );
+                  return { items: part.items, total: part.total };
+                },
+                total: result.data?.total,
+              }
+            : undefined
         }
         serverSort={sort ? order : undefined}
         onServerSort={sort ? changeSort : undefined}
         footer={
-          result.data ? <Pagination total={result.data.total} limit={result.data.limit} offset={result.data.offset} onPage={setOffset} /> : null
+          result.data ? (
+            <Pagination
+              total={result.data.total}
+              limit={result.data.limit}
+              offset={result.data.offset}
+              onPage={setOffset}
+              pageSizes={pageSizeChoices(defaultPageSize, maxPageSize)}
+              onPageSize={(size) => {
+                setPageSize(size);
+                setOffset(0);
+              }}
+            />
+          ) : null
         }
       />
+      )}
     </Card>
   );
 }

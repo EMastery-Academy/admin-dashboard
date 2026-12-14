@@ -14,6 +14,7 @@ export * from "@/lib/api/operation-types";
 export * from "@/lib/api/auth/admin-auth";
 export * from "@/lib/api/iam/rbac";
 export * from "@/lib/api/iam/access";
+export * from "@/lib/api/iam/security";
 
 // Dashboard
 export * from "@/lib/api/dashboard/dashboard";
@@ -26,6 +27,7 @@ export * from "@/lib/api/sales/refund-cases";
 // Customers
 export * from "@/lib/api/customers/customers";
 export * from "@/lib/api/customers/customer-admin";
+export * from "@/lib/api/customers/access-import";
 export * from "@/lib/api/entitlements/admin";
 export * from "@/lib/api/customers/tickets";
 
@@ -40,6 +42,11 @@ export * from "@/lib/api/learning/pricing";
 export * from "@/lib/api/learning/consultations";
 export * from "@/lib/api/learning/consultants";
 export * from "@/lib/api/learning/expert-profiles";
+export * from "@/lib/api/learning/expert-changes";
+export * from "@/lib/api/learning/expert-credentials";
+export * from "@/lib/api/learning/labs";
+export * from "@/lib/api/learning/lab-engines";
+export * from "@/lib/api/learning/lab-ai";
 export * from "@/lib/api/learning/experts";
 export * from "@/lib/api/learning/instructors";
 
@@ -62,6 +69,8 @@ export * from "@/lib/api/marketing/announcements";
 // Analytics & reporting
 export * from "@/lib/api/analytics/reports";
 export * from "@/lib/api/analytics/behavior";
+export * from "@/lib/api/analytics/report-library";
+export * from "@/lib/api/analytics/resource-reports";
 
 // Search
 export * from "@/lib/api/search/search";
@@ -69,5 +78,9 @@ export * from "@/lib/api/search/search";
 // Settings & system
 export * from "@/lib/api/settings/settings";
 export * from "@/lib/api/settings/integrations";
+export * from "@/lib/api/settings/retention";
+export * from "@/lib/api/settings/search-index";
+export * from "@/lib/api/settings/ai-access";
+export * from "@/lib/api/agents/agents";
 export * from "@/lib/api/system/health";
 export * from "@/lib/api/system/fx";
