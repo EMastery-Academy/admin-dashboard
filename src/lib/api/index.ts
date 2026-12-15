@@ -30,6 +30,7 @@ export * from "@/lib/api/customers/customer-admin";
 export * from "@/lib/api/customers/access-import";
 export * from "@/lib/api/entitlements/admin";
 export * from "@/lib/api/customers/tickets";
+export * from "@/lib/api/customers/diagnosis";
 
 // Learning
 export * from "@/lib/api/learning/catalog";
@@ -81,6 +82,8 @@ export * from "@/lib/api/settings/integrations";
 export * from "@/lib/api/settings/retention";
 export * from "@/lib/api/settings/search-index";
 export * from "@/lib/api/settings/ai-access";
+export * from "@/lib/api/settings/webhooks";
 export * from "@/lib/api/agents/agents";
 export * from "@/lib/api/system/health";
 export * from "@/lib/api/system/fx";
+export * from "@/lib/api/observability";

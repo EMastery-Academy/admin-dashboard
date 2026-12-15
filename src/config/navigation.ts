@@ -402,10 +402,26 @@ export const navigation: NavModule[] = [
     ],
   },
   {
+    id: "observability",
+    title: { ar: "المراقبة", en: "Observability" },
+    icon: "activity",
+    scopes: ["admin:observability:read", "admin:audit:read", "admin:security:read", "admin:support:read"],
+    sections: [
+      {
+        title: { ar: "التدقيق والتتبع", en: "Audit & tracing" },
+        items: [
+          { title: { ar: "نظرة عامة وبحث بالطلب", en: "Overview & request lookup" }, href: "/observability/overview", permission: "obsSystem.read" },
+          { title: { ar: "مستكشف التدقيق", en: "Audit explorer" }, href: "/observability/audit", permission: "observability.read" },
+          { title: { ar: "نشاط الموظفين", en: "Staff activity" }, href: "/observability/staff", permission: "observability.read" },
+        ],
+      },
+    ],
+  },
+  {
     id: "settings",
     title: { ar: "الإعدادات", en: "Settings" },
     icon: "settings",
-    scopes: ["admin:operations:read", "admin:operations:manage", "admin:retention:read", "admin:retention:manage", "admin:catalog:read", "admin:catalog:write", "admin:ai:use"],
+    scopes: ["admin:operations:read", "admin:operations:manage", "admin:retention:read", "admin:retention:manage", "admin:catalog:read", "admin:catalog:write", "admin:ai:use", "admin:webhooks:read", "admin:webhooks:manage", "admin:integrations:read", "admin:integrations:manage"],
     sections: [
       {
         title: { ar: "مساحة العمل", en: "Workspace" },
@@ -415,9 +431,10 @@ export const navigation: NavModule[] = [
           // Settings -> Integrations is hidden: env vars are the source of truth
           // for secrets and configuration (backend routes answer 404).
           { title: { ar: "الإشعارات", en: "Notifications" }, href: "/settings/notifications", permission: "settings.read" },
-          { title: { ar: "سجل التدقيق", en: "Audit log" }, href: "/settings/audit", permission: "audit.read" },
+          { title: { ar: "سجل التدقيق", en: "Audit log" }, href: "/observability/audit", permission: "observability.read" },
           { title: { ar: "الاحتفاظ بالبيانات", en: "Data retention" }, href: "/settings/retention", permission: "retention.read" },
           { title: { ar: "فهرسة المحتوى", en: "Content indexing" }, href: "/settings/search-index", permission: "searchIndex.read" },
+          { title: { ar: "الويبهوك", en: "Webhooks" }, href: "/settings/webhooks", permission: "webhooks.read" },
           { title: { ar: "وصول الذكاء الاصطناعي", en: "AI access" }, href: "/settings/ai", permission: "ai.use" },
           { title: { ar: "موافقات الوكلاء", en: "Agent approvals" }, href: "/ai/agents/actions", permission: "agents.use" },
           { title: { ar: "سجل تشغيل الوكلاء", en: "Agent run history" }, href: "/ai/agents/runs", permission: "agents.use" },
