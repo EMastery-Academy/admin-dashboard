@@ -157,4 +157,3 @@ export function JsonDiff({ before, after }: { before: unknown; after: unknown })
     </div>
   );
 }
-

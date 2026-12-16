@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 
 import { buildCsv } from "../src/lib/export/csv";
+import { neutralizeSpreadsheetFormula } from "../src/lib/export/csv-cell";
 import { exportTableToExcel } from "../src/lib/export/excel";
+import { buildLegacyCsv } from "../src/lib/export/legacy-csv";
 import type { ExportColumn } from "../src/lib/export/types";
 
 type Row = { name: string; note: string };
@@ -13,6 +15,15 @@ const columns: ExportColumn<Row>[] = [
   { key: "name", header: "Name", value: (row) => row.name, kind: "text" },
   { key: "note", header: "Note", value: (row) => row.note, kind: "text" },
 ];
+
+for (const value of hostile) {
+  assert.equal(neutralizeSpreadsheetFormula(value), `'${value}`, `shared CSV formula guard failed for ${JSON.stringify(value)}`);
+}
+assert.equal(neutralizeSpreadsheetFormula("normal value"), "normal value");
+const legacy = buildLegacyCsv(["customer", "note"], hostile.map((value) => [value, "x"]));
+for (const value of hostile) {
+  assert.ok(legacy.includes(`"'${value}"`), `legacy CSV did not neutralize ${JSON.stringify(value)}`);
+}
 
 const csv = await buildCsv(columns, rows).text();
 for (const value of hostile) {
